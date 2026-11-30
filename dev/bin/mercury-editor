@@ -1,7 +1,0 @@
-#!/bin/sh
-# Zed when the container can reach the Plasma Wayland socket
-# (mercury-setup.sh --gui), nano otherwise, so `git commit` always works.
-if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -S "$WAYLAND_DISPLAY" ] && command -v zed >/dev/null; then
-    exec zed --wait "$@"
-fi
-exec nano "$@"

@@ -1,0 +1,192 @@
+{
+  "servers": {
+    "bash": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "bash-language-server",
+        "start"
+      ],
+      "highlightingModeRegex": "^Bash$"
+    },
+    "c": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "clangd"
+      ],
+      "highlightingModeRegex": "^(C|ANSI C89|Objective-C)$"
+    },
+    "cpp": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "clangd"
+      ],
+      "highlightingModeRegex": "^(C\\+\\+|ISO C\\+\\+|Objective-C\\+\\+)$"
+    },
+    "python": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "ty",
+        "server"
+      ],
+      "highlightingModeRegex": "^Python$"
+    },
+    "rust": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "rust-analyzer"
+      ],
+      "highlightingModeRegex": "^Rust$"
+    },
+    "lua": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "lua-language-server"
+      ],
+      "highlightingModeRegex": "^Lua$"
+    },
+    "markdown": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "marksman",
+        "server"
+      ],
+      "highlightingModeRegex": "^Markdown$"
+    },
+    "toml": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "taplo",
+        "lsp",
+        "stdio"
+      ],
+      "highlightingModeRegex": "^TOML$"
+    },
+    "yaml": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "yaml-language-server",
+        "--stdio"
+      ],
+      "highlightingModeRegex": "^YAML$"
+    },
+    "javascript": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "vtsls",
+        "--stdio"
+      ],
+      "highlightingModeRegex": "^JavaScript.*$"
+    },
+    "typescript": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "vtsls",
+        "--stdio"
+      ],
+      "highlightingModeRegex": "^TypeScript.*$"
+    },
+    "html": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "vscode-html-language-server",
+        "--stdio"
+      ],
+      "highlightingModeRegex": "^HTML$"
+    },
+    "css": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "vscode-css-language-server",
+        "--stdio"
+      ],
+      "highlightingModeRegex": "^(CSS|SCSS|LESS)$"
+    },
+    "json": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "vscode-json-language-server",
+        "--stdio"
+      ],
+      "highlightingModeRegex": "^JSON$"
+    },
+    "dockerfile": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "docker-langserver",
+        "--stdio"
+      ],
+      "highlightingModeRegex": "^Dockerfile$"
+    },
+    "sql": {
+      "command": [
+        "ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "dev",
+        "sqls"
+      ],
+      "highlightingModeRegex": "^SQL.*$"
+    }
+  }
+}

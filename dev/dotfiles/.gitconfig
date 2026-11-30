@@ -7,7 +7,7 @@
 [push]
 	autoSetupRemote = true
 [core]
-	editor = mercury-editor
+	editor = nano
 [gpg]
 	format = ssh
 [gpg "ssh"]

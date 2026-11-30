@@ -7,7 +7,7 @@
 #   dotfiles          dev/dotfiles/  -> symlinked into ~
 #   helper commands   dev/bin/       -> ~/.local/bin
 #   tools + LSPs      ~/.config/mise/config.toml (mise install)
-#   oh-my-zsh, you-should-use, Zed, JetBrains Mono Nerd Font
+#   oh-my-zsh, you-should-use, JetBrains Mono Nerd Font
 #
 # Idempotent: `mercury-update` (alias `update`) runs it again after a git pull.
 # Run as mercury, not root.
@@ -68,14 +68,12 @@ git -C "${ysu}" pull -q --ff-only || true
 say "mise tools (first run downloads a lot)"
 command -v mise >/dev/null || curl -fsSL https://mise.run | sh
 mise install --yes
-
-# --- Zed -------------------------------------------------------------------
-say "Zed"
-command -v zed >/dev/null || curl -fsSL https://zed.dev/install.sh | sh
+# rust-analyzer for Kate (rustup component; mise installs rustup itself)
+mise exec rust -- rustup component add rust-analyzer >/dev/null 2>&1 || true
 
 # --- fonts -----------------------------------------------------------------
-# JetBrains Mono Nerd Font: Zed uses it here, and mercury-setup.sh copies
-# it from ~/Projects/.fonts to the host for Konsole (starship and eza icons).
+# JetBrains Mono Nerd Font: mercury-setup.sh copies it from ~/Projects/.fonts
+# to the host for Konsole and Kate (starship and eza icons).
 fonts="${HOME}/.local/share/fonts/JetBrainsMonoNerd"
 if [[ ! -d ${fonts} ]]; then
     say "JetBrains Mono Nerd Font"

@@ -1,0 +1,14 @@
+# Changes to Canonical's Plasma content snap (chris-bainbridge/plasma-core-desktop,
+# desktop/26), which carries every KDE app in the session.
+# Its stock set is already lean: no KMail, no games, no Discover.
+#
+#   +package   add (from KDE Neon's release/resolute suite)
+#   -package   remove
+#
+# KF6/Qt libraries the added apps need come from the kf6-core26 snap
+# (it already ships ktexteditor, karchive, syntax-highlighting, libarchive).
+
++kate
++ark
+-plasma-welcome
+-drkonqi

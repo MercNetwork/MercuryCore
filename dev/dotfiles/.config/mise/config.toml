@@ -7,7 +7,7 @@
 #
 # Tools Ubuntu ships in a usable version come from apt instead
 # (dev/packages.txt). This file holds the rest: newer CLIs, language
-# runtimes, and the language servers Zed uses (was misguided.langs.*).
+# runtimes, and the language servers Kate uses over `ssh dev` (was misguided.langs.*).
 
 [tools]
 # --- CLI (was misguided.cli / misguided.shell / misguided.git) ---
@@ -22,7 +22,6 @@ glow = "latest"
 node = "lts"          # also runs the npm-based language servers below
 rust = "stable"       # via rustup; `rustup component add rust-analyzer`
 uv = "latest"         # Python: interpreters come from apt (UV_PYTHON_DOWNLOADS=never)
-flutter = "latest"    # Flutter + Dart (+ dart language-server)
 
 # --- languages: LSP, formatter, linter (mercury + Romina's set) ---
 # bash

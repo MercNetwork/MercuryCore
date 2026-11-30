@@ -37,7 +37,7 @@ command -v fzf >/dev/null && source <(fzf --zsh)
 # Quiet direnv: hide the per-variable load log
 export DIRENV_LOG_FORMAT=""
 
-export EDITOR=mercury-editor
+export EDITOR=nano          # Kate is on the host; edit there
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"
 export DOCKER_HOST="unix:///run/user/$(id -u)/podman/podman.sock"
 

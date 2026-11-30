@@ -1,64 +1,228 @@
-# Build the MercuryCore image on GitHub's runners, so you don't need an
-# Ubuntu build host. Run it from Actions → build-image → Run workflow.
+# Build and boot-test the MercuryCore image on GitHub's runners.
 #
-# One-time setup (Settings → Secrets and variables → Actions):
-#   secret   SNAP_SIGNING_KEY   your signing key, exported with:
-#              gpg --homedir ~/.snap/gnupg --armor --export-secret-keys mercury
-#            (create it with an EMPTY passphrase so CI can sign unattended)
-#   secret   MERCURY_PASSWORD   the login password baked into the image
-#   variable BRAND_ID           your account id (`snapcraft whoami`, the "id:" line)
+# Runs on every push to main, and from Actions → build-image → Run workflow.
+#
+#   plasma   builds the Plasma content snap with image/plasma-packages.txt
+#            (+ Kate, Ark; - Plasma Welcome, DrKonqi)
+#   image    assembles the image, boots a throwaway copy in QEMU and checks
+#            that Plasma starts and Kate/Ark are there, then publishes
+#            mercury-core.img.zst as a run artifact (7 days)
+#
+# Which model:
+#   - secret SNAP_SIGNING_KEY set  → MercuryCore's model (Firefox, Steam,
+#     Discord, Tailscale, LXD, NVIDIA components), signed with your key
+#   - not set                      → Canonical's pre-signed KDE dev model:
+#     a test image with the same Plasma, but none of those extra snaps
+#
+# Optional settings (Settings → Secrets and variables → Actions):
+#   secret   SNAP_SIGNING_KEY   gpg --homedir ~/.snap/gnupg --armor --export-secret-keys mercury
+#                               (create the key with an EMPTY passphrase)
+#   variable BRAND_ID           your account id (`snapcraft whoami`, "id:" line)
 #   variable SNAP_SIGN_KEY      key name, if not "mercury"
-#
-# The image is attached to the run as mercury-core.img.zst (7 days).
+#   secret   MERCURY_PASSWORD   bake a "mercury" account into the image; without
+#                               it, the first boot asks you to create an account
 name: build-image
 
 on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "Wallpapers/**", "dev/**", "host/**"]
   workflow_dispatch:
     inputs:
       nvidia:
-        description: "Seed the NVIDIA driver components (Romina's RTX)"
+        description: "Seed the NVIDIA driver components (MercuryCore model only)"
         type: boolean
         default: true
 
+concurrency:
+  group: build-image-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  image:
+  plasma:
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
 
+      - name: Set up LXD and snapcraft (as upstream's plasma-core-desktop CI does)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fakeroot squashfs-tools
+          sudo groupadd --force --system lxd
+          sudo usermod --append --groups lxd "$USER"
+          sudo snap install lxd
+          sudo lxd init --auto
+          sudo iptables -P FORWARD ACCEPT
+          sudo snap install snapcraft --classic --channel=edge
+
+      - name: Build plasma-core-desktop (+ Kate, Ark; - Welcome, DrKonqi)
+        run: |
+          ok=0
+          for attempt in 1 2 3; do
+            # sudo -u picks up the new lxd group membership
+            if sudo -u "$USER" ./image/build-plasma.sh "$PWD/plasma-core-desktop.snap"; then ok=1; break; fi
+            echo "::warning::plasma build attempt ${attempt} failed; retrying"
+            sleep 30
+          done
+          [ "$ok" = 1 ]
+          ls -la plasma-core-desktop.snap
+          unsquashfs -l plasma-core-desktop.snap | grep -E 'usr/bin/(kate|ark|plasma-welcome|drkonqi)$' || true
+
+      - name: Check the package changes landed
+        run: |
+          list="$(unsquashfs -l plasma-core-desktop.snap)"
+          for bin in kate ark; do
+            grep -qE "usr/bin/${bin}\$" <<<"$list" || { echo "::error::${bin} missing from the Plasma snap"; exit 1; }
+          done
+          for bin in plasma-welcome drkonqi; do
+            if grep -qE "usr/(bin|libexec)/(.*/)?${bin}\$" <<<"$list"; then echo "::error::${bin} still in the Plasma snap"; exit 1; fi
+          done
+          echo "Kate and Ark in; Welcome and DrKonqi out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plasma-core-desktop
+          path: plasma-core-desktop.snap
+          compression-level: 0
+          retention-days: 7
+
+  image:
+    needs: plasma
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HAS_KEY: ${{ secrets.SNAP_SIGNING_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: plasma-core-desktop
+          path: .work/plasma
+
       - name: Free disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h /
 
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y squashfs-tools dosfstools mtools fakeroot crudini zstd jq gdisk dpkg-dev
+          sudo apt-get install -y squashfs-tools dosfstools mtools fakeroot crudini zstd jq gdisk dpkg-dev qemu-system-x86 ovmf socat
           sudo snap install --classic ubuntu-image
+          # Hosted runners expose /dev/kvm only to the kvm group
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || true
 
       - name: Import the signing key
+        if: env.HAS_KEY == 'true'
         env:
           SNAP_SIGNING_KEY: ${{ secrets.SNAP_SIGNING_KEY }}
         run: |
-          test -n "$SNAP_SIGNING_KEY" || { echo "::error::SNAP_SIGNING_KEY secret is not set"; exit 1; }
           install -d -m 700 ~/.snap/gnupg
           printf '%s\n' "$SNAP_SIGNING_KEY" | gpg --homedir ~/.snap/gnupg --batch --import
           snap keys
 
-      - name: Build
+      - name: Pick the model
+        run: |
+          if [ "$HAS_KEY" = true ]; then
+            echo "MODEL=mercury" >> "$GITHUB_ENV"
+            echo "::notice::MercuryCore model, signed with your key"
+          else
+            echo "MODEL=upstream" >> "$GITHUB_ENV"
+            echo "::notice::No SNAP_SIGNING_KEY secret: building a test image with Canonical's KDE dev model (no Firefox/Steam/Discord/Tailscale/LXD)"
+          fi
+
+      - name: Build the boot-gate image
         env:
-          GH_TOKEN: ${{ github.token }}
+          BRAND_ID: ${{ vars.BRAND_ID }}
+          SNAP_SIGN_KEY: ${{ vars.SNAP_SIGN_KEY || 'mercury' }}
+          NVIDIA: ${{ (github.event_name != 'workflow_dispatch' || inputs.nvidia) && '1' || '0' }}
+        run: |
+          ssh-keygen -q -t ed25519 -N '' -f gate_key
+          PLASMA_SNAP=.work/plasma/plasma-core-desktop.snap \
+          MERCURY_USER=gate MERCURY_PASSWORD=gate AUTHORIZED_KEYS=gate_key.pub \
+          EXTRA_BUILD_ARGS=--autologin IMAGE_SIZE=16G OUT_NAME=gate.img \
+            ./image/build-image.sh
+          df -h /
+
+      - name: Boot gate (Plasma starts, Kate and Ark are there)
+        run: |
+          set -euo pipefail
+          accel=(-accel tcg -cpu max)
+          [ -w /dev/kvm ] && accel=(-enable-kvm -cpu host) || echo "::warning::no KVM, booting under TCG"
+          sshg() {
+            ssh -p 2222 -i gate_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+                -o ConnectTimeout=5 -o BatchMode=yes gate@127.0.0.1 "$@"
+          }
+          qemu=""
+          boot() {
+            rm -f serial.log
+            qemu-system-x86_64 "${accel[@]}" -m 4096 -smp 4 -bios /usr/share/ovmf/OVMF.fd \
+              -drive file=out/gate.img,if=virtio,format=raw,cache=unsafe \
+              -device virtio-vga -display none \
+              -monitor unix:qemu-monitor.sock,server,nowait \
+              -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=net0 \
+              -serial file:serial.log &
+            qemu=$!
+            for _ in $(seq 1 180); do sshg true 2>/dev/null && return 0; sleep 10; done
+            echo "::error::VM never accepted SSH"; tail -40 serial.log; return 1
+          }
+          stop() { [ -n "$qemu" ] && { kill "$qemu" 2>/dev/null || true; wait "$qemu" 2>/dev/null || true; qemu=""; }; }
+          trap stop EXIT
+          shot() { echo "screendump $1" | socat - UNIX-CONNECT:qemu-monitor.sock >/dev/null 2>&1 || true; }
+
+          echo "==> cold boot (snap seeding)"
+          boot
+          for _ in $(seq 1 180); do sshg 'systemctl is-active --quiet snapd.seeded' && break; sleep 10; done
+          sshg 'systemctl is-active snapd.seeded'
+          sshg 'snap list' | tee snap-list.txt
+
+          echo "==> warm boot (session)"
+          sshg 'sudo systemctl reboot' || true; stop; sleep 5
+          boot
+          up=0
+          for _ in $(seq 1 60); do
+            if sshg 'pgrep -x plasmashell >/dev/null'; then up=1; break; fi
+            sleep 10
+          done
+          sleep 20; shot "$PWD/desktop.ppm"
+          sshg 'ps -eo comm | grep -E "^(kwin_wayland|plasmashell|sddm)" | sort -u' || true
+          [ "$up" = 1 ] || { echo "::error::plasmashell never started"; sshg 'journalctl --user -b -n 80 --no-pager; sudo journalctl -b -n 80 --no-pager' || true; exit 1; }
+          sshg 'p=/snap/plasma-core26-desktop/current/usr/bin; ls -l $p/kate $p/ark'
+          if sshg 'p=/snap/plasma-core26-desktop/current/usr; ls $p/bin/plasma-welcome $p/bin/drkonqi $p/libexec/drkonqi 2>/dev/null'; then
+            echo "::error::Welcome/DrKonqi still present"; exit 1
+          fi
+          echo "::notice::boot gate passed: Plasma up, Kate + Ark present"
+
+      - name: Upload boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-gate
+          path: |
+            desktop.ppm
+            serial.log
+            snap-list.txt
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Build the image to install
+        env:
           BRAND_ID: ${{ vars.BRAND_ID }}
           SNAP_SIGN_KEY: ${{ vars.SNAP_SIGN_KEY || 'mercury' }}
           MERCURY_PASSWORD: ${{ secrets.MERCURY_PASSWORD }}
-          NVIDIA: ${{ inputs.nvidia && '1' || '0' }}
-          MINIMAL: "1"
-        run: ./image/build-image.sh
-
-      - name: Compress
+          NVIDIA: ${{ (github.event_name != 'workflow_dispatch' || inputs.nvidia) && '1' || '0' }}
         run: |
+          rm -f out/gate.img
+          # With a MERCURY_PASSWORD secret the image has a "mercury" account;
+          # without one the first boot runs KDE's setup wizard.
+          if [ -n "$MERCURY_PASSWORD" ]; then user=mercury; else user=""; fi
+          PLASMA_SNAP=.work/plasma/plasma-core-desktop.snap MERCURY_USER="$user" MINIMAL=1 \
+            ./image/build-image.sh
           cd out
           zstd -T0 -10 --rm mercury-core.img -o mercury-core.img.zst
           sha256sum mercury-core.img.zst > SHA256SUMS
@@ -70,6 +234,5 @@ jobs:
           path: |
             out/mercury-core.img.zst
             out/SHA256SUMS
-            out/mercury-core.model
           retention-days: 7
           compression-level: 0
