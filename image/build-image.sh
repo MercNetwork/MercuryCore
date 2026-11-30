@@ -151,5 +151,5 @@ fi
 echo "==> upstream build.sh --desktop kde (model ${MODEL}, user '${MERCURY_USER:-<wizard>}')"
 (cd "${upstream}" && SNAP_SIGN_KEY="${SNAP_SIGN_KEY}" ./build.sh "${args[@]}")
 
-cp --sparse=always "${work}/build/pc.img" "${out}/${OUT_NAME}"
+mv "${work}/build/pc.img" "${out}/${OUT_NAME}"   # mv: the build dir is recreated each run
 echo "==> done: out/${OUT_NAME}"
