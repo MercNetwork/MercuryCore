@@ -1,0 +1,78 @@
+# apt packages for the mercury-dev container (Ubuntu 26.04).
+# Installed by dev/bootstrap.sh. One per line; # starts a comment.
+
+# shell (was misguided.shell)
+zsh
+zsh-autosuggestions
+zsh-syntax-highlighting
+eza
+bat
+fzf
+fd-find
+zoxide
+direnv
+tmux
+fastfetch
+nano
+
+# cli (was misguided.cli + Romina's openssl/iperf/nmap)
+curl
+wget
+jq
+ripgrep
+btop
+tree
+file
+zip
+unzip
+p7zip-full
+xz-utils
+bind9-dnsutils
+usbutils
+sqlite3
+openssl
+iperf
+nmap
+
+# git (was misguided.git)
+git
+git-lfs
+gh
+
+# languages that apt covers well
+build-essential
+clang
+clangd
+clang-format
+cmake
+ninja-build
+pkg-config
+python3
+python3-venv
+lua5.4
+shellcheck
+
+# Flutter Linux desktop builds
+libgtk-3-dev
+liblzma-dev
+
+# containers (was misguided.podman + devtools.containers)
+podman
+podman-docker
+uidmap
+fuse-overlayfs
+slirp4netns
+distrobox
+
+# GUI apps in the container (Zed, Flutter) on the host's GPU and Wayland
+mesa-vulkan-drivers
+libgl1-mesa-dri
+libegl1
+libvulkan1
+libwayland-client0
+libxkbcommon0
+fontconfig
+fonts-noto-color-emoji
+
+# reach the container with `ssh dev`
+openssh-server

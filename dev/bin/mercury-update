@@ -1,0 +1,9 @@
+#!/bin/sh
+# was `mcli switch` + `mcli update`: pull this repo, re-link the dotfiles,
+# upgrade apt packages and the mise tools.
+set -e
+repo="$HOME/Projects/MercuryCore"
+git -C "$repo" pull --ff-only
+"$repo/dev/bootstrap.sh"
+sudo apt-get update && sudo apt-get -y upgrade
+mise upgrade --yes

@@ -1,0 +1,75 @@
+# Build the MercuryCore image on GitHub's runners, so you don't need an
+# Ubuntu build host. Run it from Actions → build-image → Run workflow.
+#
+# One-time setup (Settings → Secrets and variables → Actions):
+#   secret   SNAP_SIGNING_KEY   your signing key, exported with:
+#              gpg --homedir ~/.snap/gnupg --armor --export-secret-keys mercury
+#            (create it with an EMPTY passphrase so CI can sign unattended)
+#   secret   MERCURY_PASSWORD   the login password baked into the image
+#   variable BRAND_ID           your account id (`snapcraft whoami`, the "id:" line)
+#   variable SNAP_SIGN_KEY      key name, if not "mercury"
+#
+# The image is attached to the run as mercury-core.img.zst (7 days).
+name: build-image
+
+on:
+  workflow_dispatch:
+    inputs:
+      nvidia:
+        description: "Seed the NVIDIA driver components (Romina's RTX)"
+        type: boolean
+        default: true
+
+jobs:
+  image:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools dosfstools mtools fakeroot crudini zstd jq gdisk dpkg-dev
+          sudo snap install --classic ubuntu-image
+
+      - name: Import the signing key
+        env:
+          SNAP_SIGNING_KEY: ${{ secrets.SNAP_SIGNING_KEY }}
+        run: |
+          test -n "$SNAP_SIGNING_KEY" || { echo "::error::SNAP_SIGNING_KEY secret is not set"; exit 1; }
+          install -d -m 700 ~/.snap/gnupg
+          printf '%s\n' "$SNAP_SIGNING_KEY" | gpg --homedir ~/.snap/gnupg --batch --import
+          snap keys
+
+      - name: Build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRAND_ID: ${{ vars.BRAND_ID }}
+          SNAP_SIGN_KEY: ${{ vars.SNAP_SIGN_KEY || 'mercury' }}
+          MERCURY_PASSWORD: ${{ secrets.MERCURY_PASSWORD }}
+          NVIDIA: ${{ inputs.nvidia && '1' || '0' }}
+          MINIMAL: "1"
+        run: ./image/build-image.sh
+
+      - name: Compress
+        run: |
+          cd out
+          zstd -T0 -10 --rm mercury-core.img -o mercury-core.img.zst
+          sha256sum mercury-core.img.zst > SHA256SUMS
+          ls -la
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mercury-core-image
+          path: |
+            out/mercury-core.img.zst
+            out/SHA256SUMS
+            out/mercury-core.model
+          retention-days: 7
+          compression-level: 0

@@ -1,0 +1,27 @@
+# was misguided.git + mercury's identity
+[user]
+	name = MercNetwork
+	email = hxnterwelch@icloud.com
+[init]
+	defaultBranch = main
+[push]
+	autoSetupRemote = true
+[core]
+	editor = mercury-editor
+[gpg]
+	format = ssh
+[gpg "ssh"]
+	allowedSignersFile = ~/.ssh/allowed_signers
+	defaultKeyCommand = ssh-add -L
+[filter "lfs"]
+	clean = git-lfs clean -- %f
+	smudge = git-lfs smudge -- %f
+	process = git-lfs filter-process
+	required = true
+[credential "https://github.com"]
+	helper = !gh auth git-credential
+[credential "https://gist.github.com"]
+	helper = !gh auth git-credential
+# Sign every commit with your SSH key:
+# [commit]
+# 	gpgSign = true

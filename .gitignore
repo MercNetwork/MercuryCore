@@ -1,0 +1,8 @@
+.work/
+out/
+*.img
+*.img.zst
+*.qcow2
+# never commit these
+*.asc
+image/account-key.assert.local

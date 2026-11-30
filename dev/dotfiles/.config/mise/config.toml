@@ -1,0 +1,65 @@
+# mise: the declarative tool list that replaces Home Manager's home.packages.
+# Everything here installs into ~/.local/share/mise, no root, no Nix.
+#
+#   mise install        install / catch up with this file
+#   mise upgrade        move to newer versions
+#   mise ls             what's installed
+#
+# Tools Ubuntu ships in a usable version come from apt instead
+# (dev/packages.txt). This file holds the rest: newer CLIs, language
+# runtimes, and the language servers Zed uses (was misguided.langs.*).
+
+[tools]
+# --- CLI (was misguided.cli / misguided.shell / misguided.git) ---
+starship = "latest"
+lazygit = "latest"
+lazydocker = "latest"
+glow = "latest"
+"github:ouch-org/ouch" = "latest"        # one tool for every archive format
+"github:iffse/pay-respects" = "latest"   # `f` after a typo
+
+# --- runtimes ---
+node = "lts"          # also runs the npm-based language servers below
+rust = "stable"       # via rustup; `rustup component add rust-analyzer`
+uv = "latest"         # Python: interpreters come from apt (UV_PYTHON_DOWNLOADS=never)
+flutter = "latest"    # Flutter + Dart (+ dart language-server)
+
+# --- languages: LSP, formatter, linter (mercury + Romina's set) ---
+# bash
+"npm:bash-language-server" = "latest"
+shfmt = "latest"                          # shellcheck comes from apt
+# cpp: clangd / clang-format come from apt
+# docker
+"npm:dockerfile-language-server-nodejs" = "latest"
+"npm:@microsoft/compose-language-service" = "latest"
+"github:docker/docker-language-server" = "latest"
+hadolint = "latest"
+# js / web
+"npm:@vtsls/language-server" = "latest"
+"npm:@fsouza/prettierd" = "latest"
+"npm:vscode-langservers-extracted" = "latest"
+"npm:svelte-language-server" = "latest"
+"npm:@vue/language-server" = "latest"
+# lua
+lua-language-server = "latest"
+stylua = "latest"
+"github:Kampfkarren/selene" = "latest"
+# markdown
+marksman = "latest"
+"npm:@mdx-js/language-server" = "latest"
+markdownlint-cli2 = "latest"
+# python
+ruff = "latest"
+ty = "latest"
+# sql (sqlite3 from apt)
+"github:sqls-server/sqls" = "latest"
+# toml
+taplo = "latest"
+# yaml
+"npm:yaml-language-server" = "latest"
+
+[env]
+UV_PYTHON_DOWNLOADS = "never"
+
+[settings]
+experimental = true
