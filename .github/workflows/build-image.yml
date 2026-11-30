@@ -128,7 +128,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y squashfs-tools dosfstools mtools fakeroot crudini zstd jq gdisk dpkg-dev qemu-system-x86 ovmf socat
+          sudo apt-get install -y squashfs-tools dosfstools mtools fakeroot crudini zstd jq gdisk dpkg-dev qemu-system-x86 ovmf socat netpbm
           sudo snap install --classic ubuntu-image
           # Hosted runners expose /dev/kvm only to the kvm group
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -211,6 +211,20 @@ jobs:
           sshg 'ps -eo comm | grep -E "^(kwin_wayland|plasmashell|sddm)" | sort -u' || true
           [ "$up" = 1 ] || { echo "::error::plasmashell never started"; sshg 'journalctl --user -b -n 80 --no-pager; sudo journalctl -b -n 80 --no-pager' || true; exit 1; }
           sshg 'p=/snap/plasma-core26-desktop/current/usr/bin; ls -l $p/kate $p/ark'
+          # Start Kate and Ark the way Plasma does: inside the session snap's
+          # confinement and environment, so missing libraries show up here.
+          echo "==> kate/ark inside the Plasma session's confinement"
+          if sshg 'snap run --shell plasma-desktop-session.plasma-plasmashell -c '"'"'for b in kate ark; do QT_QPA_PLATFORM=offscreen "$SNAP/plasma/usr/bin/$b" --version || exit 1; done'"'"''; then
+            echo "::notice::Kate and Ark start inside the session"
+          else
+            echo "::warning::Kate or Ark failed to start inside the session (see log above)"
+            sshg 'snap run --shell plasma-desktop-session.plasma-plasmashell -c '"'"'echo LD_LIBRARY_PATH=$LD_LIBRARY_PATH; ldd "$SNAP/plasma/usr/bin/kate" "$SNAP/plasma/usr/bin/ark" | grep "not found"'"'"'' || true
+          fi
+          # Screenshot into the log as base64 PNG (artifacts are also uploaded)
+          if [ -s desktop.ppm ]; then
+            pnmscale -width 960 desktop.ppm | pnmtopng > desktop.png
+            echo "SCREENSHOT_PNG_BASE64_BEGIN"; base64 -w0 desktop.png; echo; echo "SCREENSHOT_PNG_BASE64_END"
+          fi
           if sshg 'p=/snap/plasma-core26-desktop/current/usr; ls $p/bin/plasma-welcome $p/bin/drkonqi $p/libexec/drkonqi 2>/dev/null'; then
             echo "::error::Welcome/DrKonqi still present"; exit 1
           fi
@@ -223,6 +237,7 @@ jobs:
           name: boot-gate
           path: |
             desktop.ppm
+            desktop.png
             serial.log
             snap-list.txt
           retention-days: 7
