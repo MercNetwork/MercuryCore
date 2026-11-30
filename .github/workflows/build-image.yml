@@ -207,7 +207,8 @@ jobs:
             if sshg 'pgrep -x plasmashell >/dev/null'; then up=1; break; fi
             sleep 10
           done
-          sleep 20; shot "$PWD/desktop.ppm"
+          # software rendering on the runner: give the splash time to finish
+          sleep 120; shot "$PWD/desktop.ppm"
           sshg 'ps -eo comm | grep -E "^(kwin_wayland|plasmashell|sddm)" | sort -u' || true
           [ "$up" = 1 ] || { echo "::error::plasmashell never started"; sshg 'journalctl --user -b -n 80 --no-pager; sudo journalctl -b -n 80 --no-pager' || true; exit 1; }
           sshg 'p=/snap/plasma-core26-desktop/current/usr/bin; ls -l $p/kate $p/ark'
