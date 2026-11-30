@@ -69,12 +69,14 @@ An image has to be signed with a key registered to a Snap Store account.
    minutes). Then KDE's setup wizard creates your account. If the image was
    built with a `MERCURY_PASSWORD` secret, it skips the wizard and you log in
    as `mercury`.
-6. **Run the setup script once.** In Firefox (full image) open this repo
+6. **Run the setup script once.** Open Konsole. On a test image, get
+   Firefox first with `sudo snap install firefox`. In Firefox, open this repo
    and save [`scripts/mercury-setup.sh`](scripts/mercury-setup.sh)
-   (Raw → Save). On a test image, `curl -fsSLO` the raw URL in Konsole instead. Then:
+   (Raw → Save), then:
    ```bash
    bash ~/Downloads/mercury-setup.sh
    ```
+   On a test image it also installs Discord, Steam, Tailscale and LXD.
    If `sudo` is refused in Konsole (the Plasma session is a confined snap),
    press Ctrl+Alt+F3, log in, run it there, and come back with Ctrl+Alt+F1.
 7. `sudo tailscale up` to rejoin the tailnet.

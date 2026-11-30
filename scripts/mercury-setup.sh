@@ -6,6 +6,8 @@
 #   bash mercury-setup.sh
 #
 # What it does:
+#   0. installs Firefox, Discord, Steam, Tailscale and LXD if missing
+#      (a test image doesn't have them)
 #   1. connects Firefox, Discord and Steam to the Plasma session
 #   2. NVIDIA: makes sure the driver components are installed
 #   3. sets up LXD and the "mercury-dev" container: Ubuntu 26.04 set up by
@@ -29,6 +31,20 @@ say() { printf '\n==> %s\n' "$*"; }
 
 [[ $(id -u) -ne 0 ]] || { echo "run this as your user, not root" >&2; exit 1; }
 sudo -v
+
+# --- 0. Snaps from MercuryCore's model ------------------------------------
+# A full image has these preinstalled; a test image (Canonical's dev model)
+# doesn't, so install whatever is missing.
+say "apps"
+for spec in firefox discord steam tailscale:1/stable lxd:6/stable; do
+    name="${spec%%:*}"
+    snap list "${name}" >/dev/null 2>&1 && continue
+    if [[ ${spec} == *:* ]]; then
+        sudo snap install "${name}" --channel="${spec#*:}"
+    else
+        sudo snap install "${name}"
+    fi
+done
 
 # --- 1. GUI apps -> Plasma -------------------------------------------------
 # The Plasma session snap provides the desktop, wayland and x11 (x11-server)
