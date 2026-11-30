@@ -45,7 +45,22 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Resolve upstream plasma-core-desktop
+        id: rev
+        run: |
+          sha="$(git ls-remote https://github.com/chris-bainbridge/plasma-core-desktop refs/heads/desktop/26 | cut -f1)"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "plasma-core-desktop desktop/26 @ ${sha}"
+
+      # Rebuild only when upstream or our package changes move
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: plasma-core-desktop.snap
+          key: plasma-${{ steps.rev.outputs.sha }}-${{ hashFiles('image/plasma-packages.txt', 'image/patch-plasma.py', 'image/build-plasma.sh') }}
+
       - name: Set up LXD and snapcraft (as upstream's plasma-core-desktop CI does)
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y fakeroot squashfs-tools
@@ -57,6 +72,9 @@ jobs:
           sudo snap install snapcraft --classic --channel=edge
 
       - name: Build plasma-core-desktop (+ Kate, Ark; - Welcome, DrKonqi)
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          PLASMA_REF: ${{ steps.rev.outputs.sha }}
         run: |
           ok=0
           for attempt in 1 2 3; do
