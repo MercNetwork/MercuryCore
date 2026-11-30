@@ -53,6 +53,10 @@ OUT_NAME="${OUT_NAME:-mercury-core.img}"
 
 die() { echo "build-image: $*" >&2; exit 1; }
 
+# upstream build.sh runs from its own directory: make every path absolute
+AUTHORIZED_KEYS="$(realpath -m "${AUTHORIZED_KEYS}")"
+[[ -n ${PLASMA_SNAP:-} ]] && PLASMA_SNAP="$(realpath -m "${PLASMA_SNAP}")"
+
 for tool in git gh jq snap ubuntu-image unsquashfs mksquashfs fakeroot crudini zstd dpkg-architecture openssl python3; do
     command -v "${tool}" >/dev/null || die "missing '${tool}' (see README.md, Build the image)"
 done
